@@ -1,0 +1,95 @@
+name: Nightly Tests
+
+on:
+  schedule:
+    - cron: '0 2 * * *'  # 每天凌晨2点运行
+  workflow_dispatch:  # 允许手动触发
+
+jobs:
+  full-test-suite:
+    name: Full Test Suite
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+      
+      - name: Install Poetry
+        run: |
+          curl -sSL https://install.python-poetry.org | python3 -
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+      
+      - name: Install dependencies
+        run: |
+          cd libs/chatchat-server
+          poetry install
+      
+      - name: Run all tests
+        run: |
+          cd libs/chatchat-server
+          poetry run pytest tests/ -v --tb=short
+      
+      - name: Generate test report
+        if: always()
+        run: |
+          cd libs/chatchat-server
+          poetry run pytest tests/ --html=test-report.html --self-contained-html
+      
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v3
+        with:
+          name: nightly-test-report
+          path: libs/chatchat-server/test-report.html
+      
+      - name: Send notification on failure
+        if: failure()
+        uses: actions/github-script@v6
+        with:
+          script: |
+            github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: 'Nightly Test Failed',
+              body: 'The nightly test suite has failed. Please check the logs.',
+              labels: ['test-failure', 'automated']
+            })
+
+  performance-benchmark:
+    name: Performance Benchmark
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+      
+      - name: Install Poetry
+        run: |
+          curl -sSL https://install.python-poetry.org | python3 -
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+      
+      - name: Install dependencies
+        run: |
+          cd libs/chatchat-server
+          poetry install
+      
+      - name: Run performance tests
+        run: |
+          cd libs/chatchat-server
+          poetry run pytest tests/performance/ -v --tb=short
+      
+      - name: Upload performance results
+        uses: actions/upload-artifact@v3
+        with:
+          name: performance-benchmark
+          path: libs/chatchat-server/performance-results/

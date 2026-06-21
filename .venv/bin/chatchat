@@ -1,0 +1,6 @@
+#!/Users/zhuangbohan/github/Langchain-Chatchat/libs/chatchat-server/.venv/bin/python
+import sys
+from chatchat.cli import main
+
+if __name__ == '__main__':
+    sys.exit(main())
